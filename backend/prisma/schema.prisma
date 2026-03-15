@@ -1,0 +1,122 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id               String   @id @default(uuid())
+  email            String   @unique
+  passwordHash     String
+  firstName        String
+  lastName         String
+  avatarUrl        String?
+  bio              String?
+  zipCode          String?
+  latitude         Float?
+  longitude        Float?
+  points           Int      @default(0)
+  averageRating    Float    @default(0)
+  totalRatings     Int      @default(0)
+  stripeCustomerId String?
+  stripeAccountId  String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  createdTasks   Task[]      @relation("TaskCreator")
+  assignedTasks  Task[]      @relation("TaskHelper")
+  reviewsGiven   Review[]    @relation("ReviewAuthor")
+  reviewsReceived Review[]   @relation("ReviewTarget")
+  badges         UserBadge[]
+
+  @@map("users")
+}
+
+model Task {
+  id          String     @id @default(uuid())
+  title       String
+  description String
+  category    String
+  type        TaskType   @default(FREE)
+  price       Float?
+  status      TaskStatus @default(OPEN)
+  zipCode     String?
+  latitude    Float?
+  longitude   Float?
+
+  creatorId   String
+  creator     User       @relation("TaskCreator", fields: [creatorId], references: [id])
+  helperId    String?
+  helper      User?      @relation("TaskHelper", fields: [helperId], references: [id])
+
+  stripePaymentIntentId String?
+  stripeCheckoutSessionId String?
+
+  reviews     Review[]
+
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@map("tasks")
+}
+
+model Review {
+  id          String   @id @default(uuid())
+  rating      Int
+  comment     String?
+
+  taskId      String
+  task        Task     @relation(fields: [taskId], references: [id])
+
+  reviewerId  String
+  reviewer    User     @relation("ReviewAuthor", fields: [reviewerId], references: [id])
+
+  revieweeId  String
+  reviewee    User     @relation("ReviewTarget", fields: [revieweeId], references: [id])
+
+  createdAt   DateTime @default(now())
+
+  @@unique([taskId, reviewerId])
+  @@map("reviews")
+}
+
+model Badge {
+  id          String      @id @default(uuid())
+  name        String      @unique
+  description String
+  iconUrl     String?
+  criteria    String
+  threshold   Int
+
+  users       UserBadge[]
+
+  @@map("badges")
+}
+
+model UserBadge {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  badgeId   String
+  badge     Badge    @relation(fields: [badgeId], references: [id])
+  earnedAt  DateTime @default(now())
+
+  @@unique([userId, badgeId])
+  @@map("user_badges")
+}
+
+enum TaskType {
+  FREE
+  PAID
+}
+
+enum TaskStatus {
+  OPEN
+  ASSIGNED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
